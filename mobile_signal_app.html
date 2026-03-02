@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SYNC — 共振信号</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #07090f;
+  --s1:       #0c0f1a;
+  --s2:       #111623;
+  --s3:       #161d2e;
+  --border:   #1e2840;
+  --b2:       #263354;
+  --text:     #dce6f5;
+  --mid:      #5d7299;
+  --dim:      #2a3650;
+  --green:    #00e5a0;
+  --green2:   #00b87d;
+  --green-bg: rgba(0,229,160,0.06);
+  --red:      #ff4757;
+  --red-bg:   rgba(255,71,87,0.06);
+  --blue:     #4da6ff;
+  --blue-bg:  rgba(77,166,255,0.07);
+  --amber:    #ffb830;
+  --amber-bg: rgba(255,184,48,0.07);
+  --r:        16px;
+  --r-sm:     10px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { height:100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+  height: 100%;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  left: 0; right: 0;
+}
+
+/* ── SCREENS ── */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  opacity: 0; pointer-events: none;
+  transform: translateX(20px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  overflow: hidden;
+}
+.screen.active {
+  opacity: 1; pointer-events: all;
+  transform: translateX(0);
+}
+
+/* ── STATUS BAR ── */
+.status-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px 4px;
+  flex-shrink: 0;
+}
+.sb-time { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; }
+.sb-icons { display: flex; gap: 6px; align-items: center; color: var(--mid); font-size: 11px; }
+.live-pill {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--green-bg); border: 1px solid rgba(0,229,160,0.2);
+  border-radius: 20px; padding: 3px 10px;
+  font-size: 11px; color: var(--green); font-family: 'IBM Plex Mono', monospace;
+}
+.live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── SCROLL CONTENT ── */
+.scroll-content {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(80px + var(--safe-bottom));
+}
+.scroll-content::-webkit-scrollbar { display: none; }
+
+/* ── HOME SCREEN ── */
+.home-header { padding: 8px 20px 16px; }
+.greeting { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.greeting span { color: var(--green); }
+.subgreet { font-size: 13px; color: var(--mid); margin-top: 4px; }
+
+/* stock selector chips */
+.stock-chips { display: flex; gap: 8px; padding: 0 20px 16px; overflow-x: auto; }
+.stock-chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0;
+  padding: 7px 16px; border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--s1);
+  font-size: 13px; font-weight: 500; font-family: 'IBM Plex Mono', monospace;
+  cursor: pointer; transition: all 0.2s;
+  color: var(--mid);
+}
+.chip.active {
+  background: var(--green-bg);
+  border-color: rgba(0,229,160,0.4);
+  color: var(--green);
+}
+
+/* ── GAUGE CARD ── */
+.gauge-card {
+  margin: 0 16px 16px;
+  background: var(--s1);
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  padding: 24px 20px 20px;
+  position: relative; overflow: hidden;
+}
+.gauge-card::before {
+  content: '';
+  position: absolute; top: -60px; right: -60px;
+  width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,229,160,0.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.gauge-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+.gauge-ticker { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; }
+.gauge-price-wrap { text-align: right; }
+.gauge-price { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 500; }
+.gauge-change { font-size: 12px; padding: 2px 8px; border-radius: 4px; margin-top: 2px; display: inline-block; font-family: 'IBM Plex Mono', monospace; }
+.up { color: var(--green); }
+.down { color: var(--red); }
+.up-pill { background: var(--green-bg); color: var(--green); }
+.down-pill { background: var(--red-bg); color: var(--red); }
+
+/* SVG gauge */
+.gauge-svg-wrap {
+  display: flex; justify-content: center;
+  margin-bottom: 16px; position: relative;
+}
+.gauge-center-text {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -42%);
+  text-align: center;
+  pointer-events: none;
+}
+.gct-score { font-family: 'IBM Plex Mono', monospace; font-size: 40px; font-weight: 600; line-height: 1; }
+.gct-label { font-size: 11px; color: var(--mid); margin-top: 2px; letter-spacing: 1.5px; text-transform: uppercase; }
+
+.gauge-verdict {
+  text-align: center; padding: 12px 16px;
+  background: var(--s2); border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+}
+.gv-label { font-size: 11px; color: var(--mid); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+.gv-text { font-size: 13px; color: var(--text); line-height: 1.6; }
+
+/* ── FOUR DIMS GRID ── */
+.dims-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin: 0 16px 16px;
+}
+.dim-card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 14px;
+  cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+.dim-card:active { transform: scale(0.97); }
+.dim-card.bull-dim { border-color: rgba(0,229,160,0.25); }
+.dim-card.bear-dim { border-color: rgba(255,71,87,0.25); }
+.dim-card::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
+.dim-card.bull-dim::after { background: var(--green); }
+.dim-card.bear-dim::after { background: var(--red); }
+.dim-card.neut-dim::after { background: var(--blue); }
+
+.dc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.dc-name { font-size: 11px; font-weight: 500; color: var(--mid); text-transform: uppercase; letter-spacing: 1px; }
+.dc-badge { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+.dc-score { font-family: 'IBM Plex Mono', monospace; font-size: 26px; font-weight: 600; line-height: 1; margin-bottom: 6px; }
+.dc-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.dc-fill { height: 100%; border-radius: 2px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+.dc-inds { margin-top: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
+.dc-ind { font-size: 10px; color: var(--dim); background: var(--s2); padding: 2px 6px; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── SECTION HEADER ── */
+.section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 20px 12px;
+}
+.sh-title { font-size: 13px; font-weight: 600; color: var(--mid); text-transform: uppercase; letter-spacing: 1.5px; }
+.sh-more { font-size: 12px; color: var(--blue); }
+
+/* ── WATCHLIST ROW ── */
+.watch-list { margin: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.watch-row {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 14px 16px;
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer; transition: all 0.15s;
+  -webkit-user-select: none; user-select: none;
+}
+.watch-row:active { background: var(--s2); }
+.wr-signal {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 600;
+  flex-shrink: 0;
+}
+.wr-info { flex: 1; }
+.wr-ticker { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 600; }
+.wr-name { font-size: 11px; color: var(--mid); margin-top: 1px; }
+.wr-right { text-align: right; }
+.wr-price { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; }
+.wr-change { font-size: 11px; margin-top: 2px; font-family: 'IBM Plex Mono', monospace; }
+.wr-bars { display: flex; gap: 2px; align-items: flex-end; margin-top: 4px; justify-content: flex-end; }
+.wr-bar { width: 5px; border-radius: 1px; }
+
+/* ── ALERT CARDS ── */
+.alert-list { padding: 0 16px 8px; display: flex; flex-direction: column; gap: 8px; }
+.alert-card {
+  border-radius: var(--r-sm); padding: 14px 16px;
+  border: 1px solid; display: flex; gap: 12px; align-items: flex-start;
+}
+.ac-icon { font-size: 20px; flex-shrink: 0; }
+.ac-body { flex: 1; }
+.ac-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.ac-desc { font-size: 12px; line-height: 1.5; opacity: 0.8; }
+.ac-time { font-size: 11px; color: var(--mid); margin-top: 4px; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── DETAIL SCREEN ── */
+.detail-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px 16px; flex-shrink: 0;
+}
+.back-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--s2); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 18px; color: var(--text);
+  flex-shrink: 0;
+  -webkit-user-select: none; user-select: none;
+}
+.back-btn:active { background: var(--s3); }
+.dh-info { flex: 1; }
+.dh-dim { font-size: 18px; font-weight: 600; }
+.dh-sub { font-size: 12px; color: var(--mid); }
+.dh-score { font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 600; }
+
+.detail-hero {
+  margin: 0 16px 16px;
+  background: var(--s1); border-radius: var(--r);
+  border: 1px solid var(--border); padding: 20px;
+}
+.hero-verdict {
+  font-size: 13px; line-height: 1.8; color: var(--text);
+  font-family: 'IBM Plex Sans', sans-serif; font-weight: 300;
+}
+.hero-verdict strong { font-weight: 600; }
+
+.ind-cards { margin: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.ind-card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 16px;
+}
+.ic-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ic-name { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; color: var(--mid); }
+.ic-value { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; }
+.ic-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+.ic-fill { height: 100%; border-radius: 2px; transition: width 0.8s; }
+.ic-desc { font-size: 12px; color: var(--mid); line-height: 1.6; }
+
+/* ── BEHAVIOR SCREEN ── */
+.behavior-score-card {
+  margin: 0 16px 16px;
+  background: var(--s1); border-radius: var(--r);
+  border: 1px solid var(--border); padding: 20px;
+  display: flex; gap: 16px; align-items: center;
+}
+.bsc-ring { flex-shrink: 0; position: relative; width: 72px; height: 72px; }
+.bsc-ring-num {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600;
+}
+.bsc-info { flex: 1; }
+.bsc-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.bsc-desc { font-size: 12px; color: var(--mid); line-height: 1.5; }
+
+.beh-stats-row {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px; margin: 0 16px 16px;
+}
+.bstat {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 12px;
+  text-align: center;
+}
+.bstat-num { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+.bstat-label { font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: 0.8px; }
+
+.log-list { margin: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.log-item {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 14px 16px;
+  display: flex; gap: 12px;
+}
+.li-icon { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+.li-body { flex: 1; }
+.li-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.li-desc { font-size: 12px; color: var(--mid); line-height: 1.5; }
+.li-footer { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.li-tag { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-weight: 500; }
+.li-time { font-size: 11px; color: var(--dim); font-family: 'IBM Plex Mono', monospace; }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px;
+  background: rgba(7,9,15,0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; padding: 10px 0 8px;
+  cursor: pointer; gap: 4px;
+  -webkit-user-select: none; user-select: none;
+  transition: opacity 0.15s;
+}
+.nav-item:active { opacity: 0.6; }
+.nav-icon { font-size: 20px; line-height: 1; }
+.nav-label { font-size: 10px; color: var(--mid); letter-spacing: 0.5px; transition: color 0.2s; }
+.nav-item.active .nav-label { color: var(--green); }
+.nav-dot {
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--green); margin-top: -2px;
+  opacity: 0; transition: opacity 0.2s;
+}
+.nav-item.active .nav-dot { opacity: 1; }
+
+/* ── MINI CHART ── */
+.mini-chart-wrap { margin: 0 16px 16px; }
+.mini-chart-card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r); overflow: hidden;
+}
+.mcc-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; }
+.mcc-title { font-size: 13px; font-weight: 600; color: var(--mid); text-transform: uppercase; letter-spacing: 1px; }
+.tf-pills { display: flex; gap: 4px; }
+.tf-pill {
+  font-size: 11px; padding: 3px 9px; border-radius: 4px;
+  color: var(--mid); cursor: pointer; font-family: 'IBM Plex Mono', monospace;
+  transition: all 0.15s;
+}
+.tf-pill.active { background: var(--green-bg); color: var(--green); }
+
+/* ── HISTORY STRIP ── */
+.history-strip { margin: 0 16px 16px; }
+.hs-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.hs-scroll::-webkit-scrollbar { display: none; }
+.hs-card {
+  flex-shrink: 0; width: 72px;
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 10px 8px;
+  text-align: center; cursor: pointer;
+  transition: all 0.15s;
+}
+.hs-card:active { transform: scale(0.95); }
+.hs-time { font-size: 9px; color: var(--dim); font-family: 'IBM Plex Mono', monospace; margin-bottom: 4px; }
+.hs-score { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 600; }
+.hs-dots { display: flex; justify-content: center; gap: 2px; margin-top: 4px; }
+.hs-dot { width: 6px; height: 6px; border-radius: 1px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: calc(90px + var(--safe-bottom)); left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--s2); border: 1px solid var(--b2);
+  border-radius: 12px; padding: 10px 20px;
+  font-size: 13px; color: var(--text);
+  white-space: nowrap; z-index: 200;
+  opacity: 0; transition: all 0.3s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── RESONANCE ANIMATION ── */
+@keyframes resonance-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(0,229,160,0.4); }
+  70%  { box-shadow: 0 0 0 16px rgba(0,229,160,0); }
+  100% { box-shadow: 0 0 0 0 rgba(0,229,160,0); }
+}
+.resonating { animation: resonance-pulse 2s infinite; }
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.anim-in { animation: slide-up 0.4s ease both; }
+.anim-in:nth-child(1) { animation-delay: 0.05s; }
+.anim-in:nth-child(2) { animation-delay: 0.1s; }
+.anim-in:nth-child(3) { animation-delay: 0.15s; }
+.anim-in:nth-child(4) { animation-delay: 0.2s; }
+</style>
+</head>
+<body>
+
+<!-- ── HOME SCREEN ── -->
+<div class="screen active" id="screen-home">
+  <div class="status-bar">
+    <div class="sb-time" id="clock">09:32</div>
+    <div class="live-pill"><div class="live-dot"></div>实盘模拟</div>
+  </div>
+
+  <div class="scroll-content" id="home-scroll">
+    <div class="home-header">
+      <div class="greeting">早上好<span>，</span><br>今日共振信号已就绪</div>
+      <div class="subgreet">2026年2月26日 · 美股盘中</div>
+    </div>
+
+    <!-- Stock chips -->
+    <div class="stock-chips" id="stockChips"></div>
+
+    <!-- Main gauge card -->
+    <div class="gauge-card anim-in" id="gaugeCard">
+      <div class="gauge-top">
+        <div>
+          <div class="gauge-ticker" id="gTicker">GOOGL</div>
+        </div>
+        <div class="gauge-price-wrap">
+          <div class="gauge-price" id="gPrice">$182.34</div>
+          <div class="gauge-change up-pill" id="gChange">+1.23%</div>
+        </div>
+      </div>
+
+      <div class="gauge-svg-wrap">
+        <svg id="gaugeSvg" width="220" height="140" viewBox="0 0 220 140"></svg>
+        <div class="gauge-center-text">
+          <div class="gct-score" id="gScore">--</div>
+          <div class="gct-label">共振分</div>
+        </div>
+      </div>
+
+      <div class="gauge-verdict">
+        <div class="gv-label">AI综合判断</div>
+        <div class="gv-text" id="gVerdict">分析中...</div>
+      </div>
+    </div>
+
+    <!-- 4 dim cards -->
+    <div class="section-head">
+      <div class="sh-title">四维分析</div>
+      <div class="sh-more">点击查看详情</div>
+    </div>
+    <div class="dims-grid" id="dimsGrid"></div>
+
+    <!-- Mini chart -->
+    <div class="mini-chart-wrap anim-in">
+      <div class="mini-chart-card">
+        <div class="mcc-head">
+          <div class="mcc-title">K线走势</div>
+          <div class="tf-pills">
+            <div class="tf-pill active" onclick="setTF(this,'5m')">5m</div>
+            <div class="tf-pill" onclick="setTF(this,'15m')">15m</div>
+            <div class="tf-pill" onclick="setTF(this,'1h')">1h</div>
+          </div>
+        </div>
+        <canvas id="miniChart" width="398" height="100" style="width:100%;display:block"></canvas>
+      </div>
+    </div>
+
+    <!-- History strip -->
+    <div class="section-head">
+      <div class="sh-title">今日历史信号</div>
+    </div>
+    <div class="history-strip">
+      <div class="hs-scroll" id="histStrip"></div>
+    </div>
+
+    <!-- Alert cards -->
+    <div class="section-head">
+      <div class="sh-title">行为提醒</div>
+    </div>
+    <div class="alert-list" id="alertList"></div>
+  </div>
+</div>
+
+<!-- ── DETAIL SCREEN ── -->
+<div class="screen" id="screen-detail">
+  <div class="detail-header">
+    <div class="back-btn" onclick="goBack()">←</div>
+    <div class="dh-info">
+      <div class="dh-dim" id="detailDimName">趋势</div>
+      <div class="dh-sub" id="detailDimSub">MA · EMA · SAR</div>
+    </div>
+    <div class="dh-score" id="detailDimScore">78</div>
+  </div>
+
+  <div class="scroll-content">
+    <div class="detail-hero anim-in">
+      <div class="hero-verdict" id="detailVerdict"></div>
+    </div>
+    <div class="ind-cards anim-in" id="indCards"></div>
+  </div>
+</div>
+
+<!-- ── WATCHLIST SCREEN ── -->
+<div class="screen" id="screen-watch">
+  <div class="status-bar">
+    <div class="sb-time" id="clock2">09:32</div>
+    <div class="live-pill"><div class="live-dot"></div>实盘模拟</div>
+  </div>
+  <div class="scroll-content">
+    <div class="home-header">
+      <div class="greeting" style="font-size:18px">自选股</div>
+      <div class="subgreet">共振强度 · 实时更新</div>
+    </div>
+    <div class="watch-list anim-in" id="watchList"></div>
+  </div>
+</div>
+
+<!-- ── BEHAVIOR SCREEN ── -->
+<div class="screen" id="screen-behavior">
+  <div class="status-bar">
+    <div class="sb-time" id="clock3">09:32</div>
+    <div class="live-pill"><div class="live-dot"></div>实盘模拟</div>
+  </div>
+  <div class="scroll-content">
+    <div class="home-header">
+      <div class="greeting" style="font-size:18px">行为画像</div>
+      <div class="subgreet">过去30日决策分析</div>
+    </div>
+
+    <div class="behavior-score-card anim-in">
+      <div class="bsc-ring">
+        <svg width="72" height="72" viewBox="0 0 72 72">
+          <circle cx="36" cy="36" r="28" fill="none" stroke="#1e2840" stroke-width="6"/>
+          <circle cx="36" cy="36" r="28" fill="none" stroke="#ffb830" stroke-width="6"
+            stroke-dasharray="175.9" stroke-dashoffset="101.8"
+            stroke-linecap="round" transform="rotate(-90 36 36)"/>
+        </svg>
+        <div class="bsc-ring-num" style="color:var(--amber)">42</div>
+      </div>
+      <div class="bsc-info">
+        <div class="bsc-title">行为纪律评分</div>
+        <div class="bsc-desc">情绪化操作占比58%<br>主要问题：追涨、过早止盈</div>
+      </div>
+    </div>
+
+    <div class="beh-stats-row anim-in">
+      <div class="bstat"><div class="bstat-num" style="color:var(--red)">4</div><div class="bstat-label">追涨次数</div></div>
+      <div class="bstat"><div class="bstat-num" style="color:var(--amber)">3</div><div class="bstat-label">早止盈</div></div>
+      <div class="bstat"><div class="bstat-num" style="color:var(--green)">3</div><div class="bstat-label">纪律执行</div></div>
+    </div>
+
+    <div class="section-head">
+      <div class="sh-title">交易记录</div>
+    </div>
+    <div class="log-list anim-in" id="behaviorLog"></div>
+  </div>
+</div>
+
+<!-- ── BOTTOM NAV ── -->
+<div class="bottom-nav">
+  <div class="nav-item active" onclick="switchTab('home',this)" id="nav-home">
+    <div class="nav-icon">◎</div>
+    <div class="nav-label">信号</div>
+    <div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" onclick="switchTab('watch',this)" id="nav-watch">
+    <div class="nav-icon">⊟</div>
+    <div class="nav-label">自选</div>
+    <div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" onclick="switchTab('behavior',this)" id="nav-behavior">
+    <div class="nav-icon">◈</div>
+    <div class="nav-label">行为</div>
+    <div class="nav-dot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════
+// DATA
+// ═══════════════════════════════
+const STOCKS = [
+  { ticker:'GOOGL', name:'Alphabet',  price:182.34, change:+1.23, scenario:'overbought' },
+  { ticker:'AAPL',  name:'Apple',     price:213.18, change:+0.47, scenario:'healthy' },
+  { ticker:'NVDA',  name:'NVIDIA',    price:875.40, change:+3.82, scenario:'extreme_bull' },
+  { ticker:'TSLA',  name:'Tesla',     price:248.91, change:-2.14, scenario:'oversold' },
+  { ticker:'MSFT',  name:'Microsoft', price:415.26, change:+0.89, scenario:'consolidation' },
+];
+
+const DIMS = [
+  { id:'trend',    label:'趋势', inds:['MA','EMA','SAR'] },
+  { id:'momentum', label:'动量', inds:['RSI','DMA'] },
+  { id:'volume',   label:'量价', inds:['EMV','CR'] },
+  { id:'sentiment',label:'情绪', inds:['IV','波动率'] },
+];
+
+const SCENARIOS = {
+  overbought:   { trend:{s:78,d:'bull'}, momentum:{s:82,d:'bull'}, volume:{s:55,d:'neutral'}, sentiment:{s:72,d:'bull'} },
+  healthy:      { trend:{s:68,d:'bull'}, momentum:{s:58,d:'neutral'}, volume:{s:72,d:'bull'}, sentiment:{s:55,d:'neutral'} },
+  extreme_bull: { trend:{s:92,d:'bull'}, momentum:{s:88,d:'bull'}, volume:{s:85,d:'bull'}, sentiment:{s:78,d:'bull'} },
+  oversold:     { trend:{s:22,d:'bear'}, momentum:{s:28,d:'bear'}, volume:{s:40,d:'neutral'}, sentiment:{s:35,d:'bear'} },
+  consolidation:{ trend:{s:50,d:'neutral'}, momentum:{s:48,d:'neutral'}, volume:{s:35,d:'neutral'}, sentiment:{s:50,d:'neutral'} },
+};
+
+const VERDICTS = {
+  strong_bull: { text:'四维共振看涨。趋势、动量、量价、情绪高度一致，是信号可信度最高的状态。仍需警惕极度超买后的回调。', color:'var(--green)' },
+  bull:        { text:'多数维度确认多头方向，信号可信度较高。趋势健康，量价配合良好，建议关注。', color:'var(--green)' },
+  weak_bull:   { text:'多头信号偏强，但尚未完全共振。建议等待更多维度确认。', color:'#7de0b5' },
+  neutral:     { text:'各维度信号分歧，无明确共振。这种状态操作胜率最低，等待为上策。', color:'var(--blue)' },
+  weak_bear:   { text:'空头信号偏强，风险上升。建议降低仓位或设置止损。', color:'#ff8b95' },
+  bear:        { text:'多维度确认空头，趋势、动量、情绪均偏空。超卖后有反弹可能，但主方向向下。', color:'var(--red)' },
+  strong_bear: { text:'四维共振看跌，空头信号强烈。但极度超卖往往接近底部，注意右侧反转机会。', color:'var(--red)' },
+};
+
+const DETAIL_VERDICTS = {
+  trend: {
+    bull:'MA多头排列，EMA上穿确认，SAR翻转看涨。价格站上所有均线，短中期趋势均向上。这是做多方向最清晰的状态——均线为你提供自然的支撑，不要在此时因为短期波动而轻易离场。',
+    bear:'MA空头排列，EMA下穿，SAR看跌。价格低于所有关键均线，均线从上方压制价格。在此状态追多风险极高，均线形成层层阻力。',
+    neutral:'均线相互纠缠，SAR频繁翻转。这意味着市场没有形成持续趋势，单方向操作两个方向都有被打止损的风险。',
+  },
+  momentum: {
+    bull:'RSI处于多头区间，DMA正值扩大，上涨动能持续积累。注意若RSI超过75，动能可能开始衰减，追涨需格外谨慎。',
+    bear:'RSI进入超卖区，DMA负值。空头动能强劲，但超卖区域同时也是技术性反弹的温床。激进做空时注意反弹风险。',
+    neutral:'RSI在50附近震荡，DMA接近零轴。多空力量势均力敌，任何方向的突破都需要成交量配合确认。',
+  },
+  volume: {
+    bull:'EMV显示价格在低成交量下平稳上涨——这是健康多头趋势的典型特征，说明卖压小，不需要大量买盘维持上涨。量价配合理想。',
+    bear:'成交量萎缩或量增价跌。EMV偏负说明需要大量成交量才能维持价格，多头已现疲态。CR量比偏低，缺乏上涨驱动力。',
+    neutral:'成交量处于均值附近，无明显特征。这种平淡的量能说明市场在等待方向性催化剂，当前波动意义不大。',
+  },
+  sentiment: {
+    bull:'IV偏低，市场处于贪婪区间。期权市场对未来波动预期不高，整体风险偏好上升，利于多头持仓。但极度贪婪也是风险积累的信号。',
+    bear:'IV偏高，恐慌情绪主导。大量资金在购买保护性看跌期权，短期波动预期大幅上升。极度恐慌往往是底部的反向信号。',
+    neutral:'IV处于历史中位，市场情绪平稳。既无贪婪也无恐慌，不提供方向性参考，以其他维度为主要判断依据。',
+  },
+};
+
+const IND_DETAILS = {
+  trend: [
+    { name:'MA', getVal: d => d==='bull'?'多头排列':d==='bear'?'空头排列':'横向纠缠', getScore: d => d==='bull'?78:d==='bear'?22:50, desc:'短期均线位于长期均线上方为多头，反之为空头。均线是趋势最直观的呈现。' },
+    { name:'EMA', getVal: d => d==='bull'?'上穿确认':d==='bear'?'下穿确认':'震荡横行', getScore: d => d==='bull'?72:d==='bear'?25:50, desc:'EMA比MA对近期价格更敏感，信号出现更早，但震荡市中误报更多。' },
+    { name:'SAR', getVal: d => d==='bull'?'看涨翻转':d==='bear'?'看跌翻转':'频繁翻转', getScore: d => d==='bull'?80:d==='bear'?20:45, desc:'SAR内置止损逻辑，点位翻转即为入场/离场信号。趋势市中最为可靠。' },
+  ],
+  momentum: [
+    { name:'RSI', getVal: d => d==='bull'?'64 偏多':d==='bear'?'28 超卖':'51 中性', getScore: d => d==='bull'?64:d==='bear'?28:51, desc:'测量买卖双方力量对比。超过70超买，低于30超卖，背离信号比区间判断更可靠。' },
+    { name:'DMA', getVal: d => d==='bull'?'正值扩大':d==='bear'?'负值走阔':'近零轴', getScore: d => d==='bull'?76:d==='bear'?24:50, desc:'均线差值的变化速度。正值扩大说明多头动能持续积累，是趋势加速的信号。' },
+  ],
+  volume: [
+    { name:'EMV', getVal: d => d==='bull'?'量价健康':d==='bear'?'量价背离':'量能平淡', getScore: d => d==='bull'?72:d==='bear'?35:42, desc:'结合成交量和价格振幅。在低成交量下上涨是多头最健康的状态。' },
+    { name:'CR', getVal: d => d==='bull'?'量比1.4x':d==='bear'?'量比0.6x':'量比1.0x', getScore: d => d==='bull'?68:d==='bear'?35:50, desc:'衡量多空双方累积博弈结果。量比大于1.5且价格上涨是强烈多头信号。' },
+  ],
+  sentiment: [
+    { name:'IV', getVal: d => d==='bull'?'偏低/贪婪':d==='bear'?'偏高/恐慌':'正常区间', getScore: d => d==='bull'?68:d==='bear'?72:50, desc:'来自期权市场，反映市场对未来波动的预期。是9个指标中唯一非K线派生的指标。' },
+    { name:'波动率结构', getVal: d => d==='bull'?'正向结构':d==='bear'?'倒挂结构':'扁平结构', getScore: d => d==='bull'?65:d==='bear'?70:50, desc:'期权隐含波动率曲线的形态。倒挂通常预示短期恐慌，正向代表市场预期平稳。' },
+  ],
+};
+
+let currentStock = STOCKS[0];
+let dimData = {};
+let currentTF = '5m';
+let klines = [];
+let liveTimer = null;
+
+// ═══════════════════════════════
+// UTILS
+// ═══════════════════════════════
+function getColor(d) { return d==='bull'?'var(--green)':d==='bear'?'var(--red)':'var(--blue)'; }
+function getBg(d)    { return d==='bull'?'var(--green-bg)':d==='bear'?'var(--red-bg)':'var(--blue-bg)'; }
+function getDimClass(d) { return d==='bull'?'bull-dim':d==='bear'?'bear-dim':'neut-dim'; }
+function calcResonance(dims) {
+  const vals = Object.values(dims);
+  const avg = vals.reduce((a,b)=>a+b.s,0)/vals.length;
+  const dirs = vals.map(v=>v.d);
+  const allBull = dirs.every(d=>d==='bull');
+  const allBear = dirs.every(d=>d==='bear');
+  const bonus = (allBull||allBear)?10:0;
+  return Math.min(98, Math.round(avg+bonus));
+}
+function getVerdict(score, dims) {
+  const dirs = Object.values(dims).map(v=>v.d);
+  const bc = dirs.filter(d=>d==='bull').length;
+  const rc = dirs.filter(d=>d==='bear').length;
+  if(score>=85&&bc>=3) return VERDICTS.strong_bull;
+  if(score>=70&&bc>=3) return VERDICTS.bull;
+  if(score>=58&&bc>=2) return VERDICTS.weak_bull;
+  if(score<=20&&rc>=3) return VERDICTS.strong_bear;
+  if(score<=35&&rc>=3) return VERDICTS.bear;
+  if(score<=45&&rc>=2) return VERDICTS.weak_bear;
+  return VERDICTS.neutral;
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+// ═══════════════════════════════
+// GAUGE SVG (semicircle)
+// ═══════════════════════════════
+function drawGauge(score, color) {
+  const svg = document.getElementById('gaugeSvg');
+  const W=220, H=140, CX=110, CY=120, R=95, r=76;
+  const startAngle = Math.PI;
+  const endAngle = 2*Math.PI;
+  const totalAngle = Math.PI;
+
+  function arc(r, a1, a2) {
+    const x1=CX+r*Math.cos(a1), y1=CY+r*Math.sin(a1);
+    const x2=CX+r*Math.cos(a2), y2=CY+r*Math.sin(a2);
+    return `M${x1},${y1} A${r},${r} 0 0 1 ${x2},${y2}`;
+  }
+
+  // ticks
+  let ticks='';
+  for(let i=0;i<=10;i++){
+    const a = Math.PI + (i/10)*Math.PI;
+    const r1=R+2, r2=R+(i%5===0?12:6);
+    ticks+=`<line x1="${CX+r1*Math.cos(a)}" y1="${CY+r1*Math.sin(a)}" x2="${CX+r2*Math.cos(a)}" y2="${CY+r2*Math.sin(a)}" stroke="#1e2840" stroke-width="${i%5===0?1.5:1}"/>`;
+  }
+
+  // color segments (gradient arc)
+  const segments = [
+    { from:0,   to:0.2,  color:'#ff4757' },
+    { from:0.2, to:0.4,  color:'#ff8b30' },
+    { from:0.4, to:0.6,  color:'#4da6ff' },
+    { from:0.6, to:0.8,  color:'#7de0b5' },
+    { from:0.8, to:1.0,  color:'#00e5a0' },
+  ];
+  let segPaths = '';
+  segments.forEach(seg=>{
+    const a1 = Math.PI + seg.from*Math.PI;
+    const a2 = Math.PI + seg.to*Math.PI;
+    segPaths += `<path d="${arc(R,a1,a2)}" fill="none" stroke="${seg.color}" stroke-width="8" opacity="0.25"/>`;
+  });
+
+  // filled arc
+  const fillAngle = Math.PI + (score/100)*Math.PI;
+  const filledPath = arc(R, Math.PI, fillAngle);
+
+  // needle
+  const needleAngle = Math.PI + (score/100)*Math.PI;
+  const nx = CX + (R-16)*Math.cos(needleAngle);
+  const ny = CY + (R-16)*Math.sin(needleAngle);
+
+  svg.innerHTML = `
+    <defs>
+      <filter id="glow2">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <!-- bg arc -->
+    <path d="${arc(R,Math.PI,2*Math.PI)}" fill="none" stroke="#111623" stroke-width="12"/>
+    <!-- colored segments -->
+    ${segPaths}
+    <!-- filled arc -->
+    <path d="${arc(R,Math.PI,fillAngle)}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="butt" filter="url(#glow2)"/>
+    <!-- inner track -->
+    <path d="${arc(r,Math.PI,2*Math.PI)}" fill="none" stroke="#0c0f1a" stroke-width="2"/>
+    <!-- ticks -->
+    ${ticks}
+    <!-- needle dot -->
+    <circle cx="${nx}" cy="${ny}" r="5" fill="${color}" filter="url(#glow2)"/>
+    <circle cx="${CX}" cy="${CY}" r="6" fill="${color}" opacity="0.3"/>
+    <circle cx="${CX}" cy="${CY}" r="3" fill="${color}"/>
+    <!-- score labels -->
+    <text x="${CX-R+4}" y="${CY+20}" font-family="IBM Plex Mono" font-size="10" fill="#2a3650" text-anchor="middle">0</text>
+    <text x="${CX}" y="${CY-R+20}" font-family="IBM Plex Mono" font-size="10" fill="#2a3650" text-anchor="middle">50</text>
+    <text x="${CX+R-4}" y="${CY+20}" font-family="IBM Plex Mono" font-size="10" fill="#2a3650" text-anchor="middle">100</text>
+  `;
+
+  document.getElementById('gScore').textContent = score;
+  document.getElementById('gScore').style.color = color;
+}
+
+// ═══════════════════════════════
+// MINI KLINE CHART
+// ═══════════════════════════════
+function genKlines(base, n=60) {
+  let p = base;
+  return Array.from({length:n}, (_,i)=>{
+    const drift = (Math.random()-0.48)*0.004;
+    const vol = 0.008+Math.random()*0.005;
+    const o=p, c=p*(1+drift+(Math.random()-0.5)*vol);
+    const h=Math.max(o,c)*(1+Math.random()*0.002);
+    const l=Math.min(o,c)*(1-Math.random()*0.002);
+    p=c;
+    return {o,h,l,c,v:Math.floor(30000+Math.random()*150000)};
+  });
+}
+
+function drawMiniChart(bars) {
+  const canvas = document.getElementById('miniChart');
+  if(!canvas) return;
+  const W=canvas.width=canvas.offsetWidth*2;
+  const H=canvas.height=100*2;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  const prices = bars.flatMap(b=>[b.h,b.l]);
+  const mn = Math.min(...prices)*0.999;
+  const mx = Math.max(...prices)*1.001;
+  const range = mx-mn;
+  const PAD={l:8,r:8,t:8,b:24};
+  const cW=W-PAD.l-PAD.r, cH=H-PAD.t-PAD.b;
+  const xS=i=>PAD.l+(i/(bars.length-1))*cW;
+  const yS=p=>PAD.t+cH-((p-mn)/range)*cH;
+  const bw=Math.max(2,(cW/bars.length)*0.7);
+
+  // grid
+  ctx.strokeStyle='#111623'; ctx.lineWidth=1;
+  [0,0.5,1].forEach(r=>{
+    const y=PAD.t+r*cH;
+    ctx.beginPath(); ctx.moveTo(PAD.l,y); ctx.lineTo(PAD.l+cW,y); ctx.stroke();
+  });
+
+  // volume
+  const maxV=Math.max(...bars.map(b=>b.v));
+  bars.forEach((b,i)=>{
+    const x=xS(i)-bw/2;
+    const vh=(b.v/maxV)*cH*0.2;
+    ctx.fillStyle=b.c>=b.o?'rgba(0,229,160,0.2)':'rgba(255,71,87,0.2)';
+    ctx.fillRect(x,PAD.t+cH-vh,bw,vh);
+  });
+
+  // candles
+  bars.forEach((b,i)=>{
+    const x=xS(i);
+    const isUp=b.c>=b.o;
+    const col=isUp?'#00e5a0':'#ff4757';
+    ctx.strokeStyle=col; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,yS(b.h)); ctx.lineTo(x,yS(b.l)); ctx.stroke();
+    const cy=yS(Math.max(b.o,b.c));
+    const ch=Math.max(1,Math.abs(yS(b.o)-yS(b.c)));
+    ctx.fillStyle=col;
+    ctx.fillRect(x-bw/2,cy,bw,ch);
+  });
+
+  // MA line
+  const ma20=bars.map((_,i)=>{
+    if(i<20) return null;
+    return bars.slice(i-20,i).reduce((a,b)=>a+b.c,0)/20;
+  });
+  ctx.beginPath(); ctx.strokeStyle='rgba(77,166,255,0.6)'; ctx.lineWidth=2;
+  let first=true;
+  ma20.forEach((v,i)=>{
+    if(!v) return;
+    if(first){ctx.moveTo(xS(i),yS(v));first=false;}
+    else ctx.lineTo(xS(i),yS(v));
+  });
+  ctx.stroke();
+
+  // time labels
+  ctx.fillStyle='#2a3650'; ctx.font='bold 18px IBM Plex Mono'; ctx.textAlign='center';
+  [0,0.5,1].forEach(p=>{
+    const i=Math.floor(p*(bars.length-1));
+    const mins=i*(currentTF==='5m'?5:currentTF==='15m'?15:60);
+    const h=9+Math.floor(mins/60), m=mins%60;
+    ctx.fillText(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'), xS(i), H-4);
+  });
+}
+
+// ═══════════════════════════════
+// RENDER HOME
+// ═══════════════════════════════
+function renderHome() {
+  const s = currentStock;
+  dimData = {};
+  const sc = SCENARIOS[s.scenario];
+  DIMS.forEach(d=>{ dimData[d.id] = { s: sc[d.id].s, d: sc[d.id].d }; });
+
+  const rs = calcResonance(dimData);
+  const v = getVerdict(rs, dimData);
+
+  // header
+  document.getElementById('gTicker').textContent = s.ticker;
+  document.getElementById('gPrice').textContent = '$'+s.price.toFixed(2);
+  const changeEl = document.getElementById('gChange');
+  changeEl.textContent = (s.change>=0?'+':'')+s.change.toFixed(2)+'%';
+  changeEl.className = 'gauge-change '+(s.change>=0?'up-pill':'down-pill');
+
+  // gauge
+  drawGauge(rs, v.color);
+  document.getElementById('gVerdict').textContent = v.text;
+
+  // dim cards
+  const grid = document.getElementById('dimsGrid');
+  grid.innerHTML = DIMS.map(dim=>{
+    const d = dimData[dim.id];
+    const color = getColor(d.d);
+    const bg = getBg(d.d);
+    const tagLabel = d.d==='bull'?'看涨':d.d==='bear'?'看跌':'中性';
+    const inds = dim.inds.map(i=>`<span class="dc-ind">${i}</span>`).join('');
+    return `<div class="dim-card ${getDimClass(d.d)} anim-in" onclick="openDetail('${dim.id}')">
+      <div class="dc-top">
+        <div class="dc-name">${dim.label}</div>
+        <div class="dc-badge" style="background:${bg};color:${color}">${tagLabel}</div>
+      </div>
+      <div class="dc-score" style="color:${color}">${d.s}</div>
+      <div class="dc-bar"><div class="dc-fill" style="width:${d.s}%;background:${color}"></div></div>
+      <div class="dc-inds">${inds}</div>
+    </div>`;
+  }).join('');
+
+  // chart
+  klines = genKlines(s.price);
+  drawMiniChart(klines);
+
+  // history strip
+  renderHistStrip();
+
+  // alert cards
+  renderAlerts(rs, dimData);
+
+  // resonance animation
+  const gc = document.getElementById('gaugeCard');
+  gc.classList.remove('resonating');
+  if(rs>=80) setTimeout(()=>gc.classList.add('resonating'),400);
+}
+
+function renderHistStrip() {
+  const strip = document.getElementById('histStrip');
+  const times=['09:30','09:45','10:00','10:15','10:30','10:45','11:00','11:15','11:30','11:45','12:00','13:00','13:15','13:30','14:00','14:15'];
+  const items = times.map((t,i)=>{
+    const score = 25+Math.floor(Math.random()*65);
+    const dirs = ['bull','bear','neutral'];
+    const dd = DIMS.map(()=>dirs[Math.floor(Math.random()*3)]);
+    const sc = score>65?'var(--green)':score<35?'var(--red)':'var(--blue)';
+    const dots = dd.map(d=>{
+      const c = d==='bull'?'#00e5a0':d==='bear'?'#ff4757':'#4da6ff';
+      return `<div class="hs-dot" style="background:${c}"></div>`;
+    }).join('');
+    return `<div class="hs-card" onclick="showToast('${t} 共振分${score}')">
+      <div class="hs-time">${t}</div>
+      <div class="hs-score" style="color:${sc}">${score}</div>
+      <div class="hs-dots">${dots}</div>
+    </div>`;
+  });
+  // add current
+  const rs = calcResonance(dimData);
+  const sc2 = rs>65?'var(--green)':rs<35?'var(--red)':'var(--blue)';
+  const dots2 = DIMS.map(d=>{
+    const c = dimData[d.id].d==='bull'?'#00e5a0':dimData[d.id].d==='bear'?'#ff4757':'#4da6ff';
+    return `<div class="hs-dot" style="background:${c}"></div>`;
+  }).join('');
+  items.push(`<div class="hs-card" style="border-color:rgba(0,229,160,0.4)" onclick="showToast('当前 共振分${rs}')">
+    <div class="hs-time" style="color:var(--green)">▶ 现在</div>
+    <div class="hs-score" style="color:${sc2}">${rs}</div>
+    <div class="hs-dots">${dots2}</div>
+  </div>`);
+  strip.innerHTML = items.reverse().join('');
+}
+
+function renderAlerts(rs, dims) {
+  const alerts = [];
+  const dirs = Object.values(dims).map(v=>v.d);
+  const bc = dirs.filter(d=>d==='bull').length;
+
+  if(rs>80 && bc>=3) {
+    alerts.push({ icon:'🚨', title:'追涨风险警告', desc:'当前四维共振达'+rs+'分，价格可能处于阶段性高点。你过去在类似状态追入的成功率仅28%。', color:'var(--red)', bg:'var(--red-bg)', border:'rgba(255,71,87,0.2)', time:'刚刚' });
+  }
+  if(dims.momentum&&dims.momentum.s<35) {
+    alerts.push({ icon:'💡', title:'超跌关注区间', desc:'动量指标RSI进入超卖区，历史上此区间买入30日平均收益+8.3%，但需结合趋势判断。', color:'var(--green)', bg:'var(--green-bg)', border:'rgba(0,229,160,0.2)', time:'5分钟前' });
+  }
+  if(dims.volume&&dims.volume.s<40) {
+    alerts.push({ icon:'⚡', title:'量能萎缩提示', desc:'成交量持续低于均值，当前价格波动缺乏足够支撑，方向性信号可信度下降。', color:'var(--amber)', bg:'var(--amber-bg)', border:'rgba(255,184,48,0.2)', time:'10分钟前' });
+  }
+  if(alerts.length===0) {
+    alerts.push({ icon:'✅', title:'信号正常，无需操作', desc:'当前无极端信号触发。各维度处于正常区间，按既定计划执行即可，避免无谓操作。', color:'var(--blue)', bg:'var(--blue-bg)', border:'rgba(77,166,255,0.2)', time:'持续监控中' });
+  }
+  document.getElementById('alertList').innerHTML = alerts.map(a=>`
+    <div class="alert-card anim-in" style="background:${a.bg};border-color:${a.border}">
+      <div class="ac-icon">${a.icon}</div>
+      <div class="ac-body">
+        <div class="ac-title" style="color:${a.color}">${a.title}</div>
+        <div class="ac-desc" style="color:${a.color}">${a.desc}</div>
+        <div class="ac-time">${a.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════
+// DETAIL SCREEN
+// ═══════════════════════════════
+function openDetail(dimId) {
+  const dim = DIMS.find(d=>d.id===dimId);
+  const d = dimData[dimId];
+  const color = getColor(d.d);
+  const vt = DETAIL_VERDICTS[dimId][d.d] || '';
+  const inds = IND_DETAILS[dimId];
+
+  document.getElementById('detailDimName').textContent = dim.label+'维度';
+  document.getElementById('detailDimSub').textContent = dim.inds.join(' · ');
+  document.getElementById('detailDimScore').textContent = d.s;
+  document.getElementById('detailDimScore').style.color = color;
+
+  document.getElementById('detailVerdict').innerHTML = vt.replace(/(\d+)/g,'<strong>$1</strong>');
+
+  document.getElementById('indCards').innerHTML = inds.map(ind=>{
+    const val = ind.getVal(d.d);
+    const score = ind.getScore(d.d);
+    return `<div class="ind-card anim-in">
+      <div class="ic-head">
+        <div class="ic-name">${ind.name}</div>
+        <div class="ic-value" style="color:${color}">${val}</div>
+      </div>
+      <div class="ic-bar"><div class="ic-fill" style="width:${score}%;background:${color}"></div></div>
+      <div class="ic-desc">${ind.desc}</div>
+    </div>`;
+  }).join('');
+
+  showScreen('detail');
+}
+
+function goBack() { showScreen('home'); }
+
+// ═══════════════════════════════
+// WATCHLIST
+// ═══════════════════════════════
+function renderWatchlist() {
+  document.getElementById('watchList').innerHTML = STOCKS.map(s=>{
+    const sc = SCENARIOS[s.scenario];
+    const dims = {};
+    DIMS.forEach(d=>{ dims[d.id]={s:sc[d.id].s,d:sc[d.id].d}; });
+    const rs = calcResonance(dims);
+    const color = rs>65?'var(--green)':rs<35?'var(--red)':'var(--blue)';
+    const bg = rs>65?'var(--green-bg)':rs<35?'var(--red-bg)':'var(--blue-bg)';
+    const barData = DIMS.map(d=>({v:dims[d.id].s, c:getColor(dims[d.id].d)}));
+    const bars = barData.map(b=>`<div class="wr-bar" style="height:${Math.max(4,b.v/10)}px;background:${b.c}"></div>`).join('');
+    return `<div class="watch-row" onclick="selectStock('${s.ticker}');switchTabById('home')">
+      <div class="wr-signal" style="background:${bg};color:${color}">${rs}</div>
+      <div class="wr-info">
+        <div class="wr-ticker">${s.ticker}</div>
+        <div class="wr-name">${s.name}</div>
+      </div>
+      <div class="wr-right">
+        <div class="wr-price ${s.change>=0?'up':'down'}">$${s.price.toFixed(2)}</div>
+        <div class="wr-change ${s.change>=0?'up':'down'}">${s.change>=0?'+':''}${s.change.toFixed(2)}%</div>
+        <div class="wr-bars">${bars}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════
+// BEHAVIOR LOG
+// ═══════════════════════════════
+const BLOG = [
+  { icon:'🔴', title:'追涨买入 NVDA', desc:'连涨5日后追入，RSI=78。此类操作历史亏损概率71%。平均亏损-4.7%。', tag:'追涨', tagColor:'var(--red)', tagBg:'var(--red-bg)', time:'今天 10:23' },
+  { icon:'🟡', title:'恐慌卖出 TSLA', desc:'下跌4%时割肉，当日收红+2.1%。情绪化卖出再次触发。', tag:'杀跌', tagColor:'var(--amber)', tagBg:'var(--amber-bg)', time:'昨天 14:51' },
+  { icon:'🟢', title:'纪律执行 AAPL', desc:'按预设$210分批买入，未受盘中波动影响，完美执行计划。', tag:'纪律', tagColor:'var(--green)', tagBg:'var(--green-bg)', time:'昨天 09:35' },
+  { icon:'🔴', title:'追涨买入 GOOGL', desc:'财报跳空高开追入，高点买入，后续3日回调-6.2%。', tag:'追涨', tagColor:'var(--red)', tagBg:'var(--red-bg)', time:'3天前' },
+  { icon:'🟡', title:'过早止盈 MSFT', desc:'盈利3%即卖出，后续涨至+12%。过早锁利模式第3次触发。', tag:'早止盈', tagColor:'var(--amber)', tagBg:'var(--amber-bg)', time:'1周前' },
+];
+
+function renderBehaviorLog() {
+  document.getElementById('behaviorLog').innerHTML = BLOG.map(b=>`
+    <div class="log-item anim-in">
+      <div class="li-icon">${b.icon}</div>
+      <div class="li-body">
+        <div class="li-title">${b.title}</div>
+        <div class="li-desc">${b.desc}</div>
+        <div class="li-footer">
+          <span class="li-tag" style="background:${b.tagBg};color:${b.tagColor}">${b.tag}</span>
+          <span class="li-time">${b.time}</span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════
+// STOCK CHIPS
+// ═══════════════════════════════
+function renderChips() {
+  document.getElementById('stockChips').innerHTML = STOCKS.map(s=>`
+    <div class="chip ${s.ticker===currentStock.ticker?'active':''}" onclick="selectStock('${s.ticker}')">${s.ticker}</div>
+  `).join('');
+}
+
+function selectStock(ticker) {
+  currentStock = STOCKS.find(s=>s.ticker===ticker);
+  renderChips();
+  renderHome();
+}
+
+// ═══════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+function switchTab(id, el) {
+  showScreen(id);
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  if(id==='watch') renderWatchlist();
+}
+
+function switchTabById(id) {
+  showScreen(id);
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('nav-'+id).classList.add('active');
+  if(id==='home') renderHome();
+}
+
+function setTF(el, tf) {
+  currentTF = tf;
+  document.querySelectorAll('.tf-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  klines = genKlines(currentStock.price);
+  drawMiniChart(klines);
+}
+
+// ═══════════════════════════════
+// CLOCK & LIVE UPDATE
+// ═══════════════════════════════
+function updateClock() {
+  const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  ['clock','clock2','clock3'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=t; });
+}
+
+// live price tick
+setInterval(()=>{
+  STOCKS.forEach(s=>{
+    s.price *= (1+(Math.random()-0.5)*0.0004);
+    s.change += (Math.random()-0.5)*0.03;
+  });
+  renderChips();
+  // nudge dim scores
+  Object.values(dimData).forEach(d=>{ d.s=Math.max(5,Math.min(98,d.s+(Math.random()-0.5)*3)); });
+  // re-render gauge only (lightweight)
+  const rs=calcResonance(dimData);
+  const v=getVerdict(rs,dimData);
+  drawGauge(rs,v.color);
+  document.getElementById('gVerdict').textContent=v.text;
+  document.getElementById('gPrice').textContent='$'+currentStock.price.toFixed(2);
+  const ce=document.getElementById('gChange');
+  ce.textContent=(currentStock.change>=0?'+':'')+currentStock.change.toFixed(2)+'%';
+  ce.className='gauge-change '+(currentStock.change>=0?'up-pill':'down-pill');
+}, 3000);
+
+setInterval(updateClock, 1000);
+updateClock();
+
+// ═══════════════════════════════
+// INIT
+// ═══════════════════════════════
+renderChips();
+renderHome();
+renderBehaviorLog();
+</script>
+</body>
+</html>
